@@ -1,7 +1,7 @@
 (defsystem "cl-stack-config"
   :version "0.3.1"
   :description "env + .env + TOML/INI config facade for cl-stack (toml-protocol), typed settings via schema-protocol"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("toml-protocol" "toml-backend-tomlet" "uiop"
                (:version "schema-protocol" "0.2.2")
