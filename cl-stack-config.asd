@@ -1,5 +1,5 @@
 (defsystem "cl-stack-config"
-  :version "0.3.1"
+  :version "0.3.2"
   :description "env + .env + TOML/INI config facade for cl-stack (toml-protocol), typed settings via schema-protocol"
   :author "Nikolai Matiushev"
   :license "MIT"
