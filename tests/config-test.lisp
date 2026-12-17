@@ -45,6 +45,37 @@ port = 1
                              :overrides '(("debug" . nil)))))
     (ok (null (cfg:get-boolean c "debug")))))
 
+(deftest typed-getters-on-strings
+  "#12: env, .env and INI values are strings."
+  (let* ((path (%write-tmp-toml "[server]
+name = \"a\"
+"))
+         (c (cfg:load-config path :prefix "RVW" :env t
+                                  :environ '(("RVW_SERVER__HOSTS" . "x, y,z")
+                                             ("RVW_SERVER__EMPTY" . "")
+                                             ("RVW_SERVER__PORT" . "80x-s3cret")))))
+    (testing "get-list splits a string on commas"
+      (ok (equal '("x" "y" "z") (cfg:get-list c "server.hosts")))
+      (ok (null (cfg:get-list c "server.empty"))))
+    (testing "get-integer on junk is a config-type-error with the path, no value"
+      (let ((e (handler-case (cfg:get-integer c "server.port")
+                 (error (e) e))))
+        (ok (typep e 'cfg:config-type-error))
+        (ok (equal "server.port" (cfg:config-error-path e)))
+        (ok (not (search "s3cret" (princ-to-string e))))))
+    (testing "get-boolean on junk does not print the value"
+      (let ((e (handler-case (cfg:get-boolean c "server.port")
+                 (error (e) e))))
+        (ok (typep e 'cfg:config-type-error))
+        (ok (not (search "s3cret" (princ-to-string e))))))))
+
+(deftest config-error-without-message-prints
+  "#12: no :message must not recurse into the report."
+  (dolist (type '(cfg:config-error cfg:config-missing-error cfg:config-type-error
+                  cfg:config-parse-error cfg:config-file-error))
+    (let ((text (princ-to-string (make-condition type :path "a.b"))))
+      (ok (search "a.b" text) text))))
+
 (deftest with-config-dynamic
   (let* ((path (%write-tmp-toml "x = 1
 "))

@@ -6,7 +6,8 @@
   (:report (lambda (c s)
              (format s "config error~@[ at ~a~]: ~a"
                      (config-error-path c)
-                     (or (config-error-message c) c)))))
+                     (or (config-error-message c)
+                         (string-downcase (symbol-name (type-of c))))))))
 
 (define-condition config-parse-error (config-error) ())
 (define-condition config-missing-error (config-error) ())

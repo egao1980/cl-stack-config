@@ -135,6 +135,16 @@
     (ok (string= "2" (gethash "a" (gethash "s" (cfg:parse-ini (format nil "[s]~%a = 1~%[s]~%A = 2~%")
                                                               nil :strict nil)))))))
 
+(deftest ini-errors-do-not-quote-the-line
+  "#12: a bare line in a credentials file can be a secret."
+  (dolist (text (list (format nil "[s]~%a = 1~%wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY~%")
+                      (format nil "[s]~%a = 1~%= wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY~%")))
+    (let ((e (handler-case (progn (cfg:parse-ini text #p"/x/credentials") nil)
+               (cfg:config-parse-error (e) e))))
+      (ok (typep e 'cfg:config-parse-error))
+      (ok (search "line 3" (princ-to-string e)) (princ-to-string e))
+      (ok (not (search "EXAMPLEKEY" (princ-to-string e))) (princ-to-string e)))))
+
 (deftest ini-differences-from-configparser
   "Keys before the first section stay at the root (configparser:
    MissingSectionHeaderError) and do not get [DEFAULT]'s options; a

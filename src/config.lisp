@@ -81,13 +81,13 @@
           (return (values nil nil)))
         (setf node v)))))
 
-(defun %parse-bool (s)
+(defun %parse-bool (s &optional path)
   (let ((x (string-downcase (string-trim '(#\Space #\Tab) s))))
     (cond
       ((member x '("true" "1" "yes" "on") :test #'string=) t)
       ((member x '("false" "0" "no" "off") :test #'string=) nil)
-      (t (error 'config-type-error
-                :message (format nil "not a boolean: ~s" s))))))
+      ;; The value may be a secret: never in the message.
+      (t (error 'config-type-error :message "not a boolean" :path path)))))
 
 (defun %environ-alist (&optional environ)
   "Process environment as (NAME . VALUE) strings.
@@ -153,9 +153,9 @@
        (if (consp pair)
            (%set-path table (car pair) (cdr pair))
            (error 'config-type-error
-                  :message (format nil "bad override ~s" pair)))))
+                  :message "bad override: not a (path . value) pair"))))
     (t (error 'config-type-error
-              :message (format nil "bad overrides ~s" overrides)))))
+              :message "bad overrides: not a hash table or an alist"))))
 
 (defun %detect-format (path format)
   (ecase format
@@ -307,10 +307,10 @@
                (let ((delimiter (position-if (lambda (c) (or (char= c #\=) (char= c #\:)))
                                              clean)))
                  (unless delimiter
-                   (fail "expected name = value or name: value, got ~s" clean))
+                   (fail "expected name = value or name: value"))
                  (let ((name (%ini-strip clean 0 delimiter)))
                    (when (zerop (length name))
-                     (fail "empty name in ~s" clean))
+                     (fail "empty name"))
                    (let* ((key (if (eq key-case :preserve) name (%ini-lowercase name)))
                           (id (cons section key)))
                      (when (and strict (gethash id seen))
@@ -466,13 +466,15 @@
 
 (defun get-integer (cfg path &key (default nil default-p))
   (let ((v (if default-p (get cfg path :default default) (get cfg path))))
-    (cond
-      ((integerp v) v)
-      ((stringp v) (parse-integer v :junk-allowed nil))
-      ((and default-p (eq v default)) default)
-      (t (error 'config-type-error
-                :message (format nil "not an integer: ~s" v)
-                :path path)))))
+    (flet ((fail ()
+             ;; The value may be a secret: never in the message.
+             (error 'config-type-error :message "not an integer" :path path)))
+      (cond
+        ((integerp v) v)
+        ((stringp v) (handler-case (parse-integer v)
+                       (parse-error () (fail))))
+        ((and default-p (eq v default)) default)
+        (t (fail))))))
 
 (defun get-boolean (cfg path &key (default nil default-p))
   (multiple-value-bind (v ok)
@@ -483,17 +485,24 @@
            (error 'config-missing-error :message "missing key" :path path)))
       ((eq v t) t)
       ((null v) nil)
-      ((stringp v) (%parse-bool v))
-      (t (error 'config-type-error
-                :message (format nil "not a boolean: ~s" v)
-                :path path)))))
+      ((stringp v) (%parse-bool v path))
+      (t (error 'config-type-error :message "not a boolean" :path path)))))
+
+(defun %split-list (string)
+  (let ((trimmed (string-trim '(#\Space #\Tab) string)))
+    (unless (zerop (length trimmed))
+      (loop for start = 0 then (1+ comma)
+            for comma = (position #\, trimmed :start start)
+            collect (string-trim '(#\Space #\Tab) (subseq trimmed start comma))
+            while comma))))
 
 (defun get-list (cfg path &key (default nil default-p))
+  "A list or vector as a list. A string (env, .env, INI) is split on
+   commas, each item trimmed of spaces and tabs; an empty string is NIL."
   (let ((v (if default-p (get cfg path :default default) (get cfg path))))
     (cond
+      ((stringp v) (%split-list v))
       ((vectorp v) (coerce v 'list))
       ((listp v) v)
       ((and default-p (eq v default)) default)
-      (t (error 'config-type-error
-                :message (format nil "not a list/vector: ~s" v)
-                :path path)))))
+      (t (error 'config-type-error :message "not a list or vector" :path path)))))
