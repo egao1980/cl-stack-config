@@ -18,7 +18,7 @@
   :in-order-to ((test-op (test-op "cl-stack-config/tests"))))
 
 (defsystem "cl-stack-config/tests"
-  :depends-on ("cl-stack-config" "rove")
+  :depends-on ("cl-stack-config" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
