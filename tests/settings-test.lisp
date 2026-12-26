@@ -70,7 +70,7 @@
 (deftest settings-load-into-errors
   (multiple-value-bind (toml dotenv) (%settings-files)
     (unwind-protect
-         (let ((c (cfg:load-config toml :prefix "APP" :env nil)))
+         (let ((c (cfg:load-config toml :prefix "APP" :environ '(("APP_DATABASE__PORT" . "6543")))))
            (ok (signals (cfg:load-into '%db-settings c :path "tags") 'cfg:config-type-error)
                "PATH must name a table")
            (ok (signals (cfg:load-into '%db-settings c :path "nope") 'cfg:config-missing-error))
